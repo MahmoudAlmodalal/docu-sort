@@ -10,7 +10,7 @@
 
 ## Why DocuSort?
 
-The project is designed for safe, repeatable organization rather than destructive file moves. By default, it scans the current user's home directory, never follows symbolic links, avoids the generated output directory, and resolves filename collisions by adding a numeric suffix such as `report_1.pdf`.
+The project is designed for safe, repeatable organization rather than destructive file moves. On Linux it defaults to the home directory, on Termux it uses shared storage when available, and on Windows it uses accessible drive roots. DocuSort skips symbolic links and its generated output, and adds a numeric suffix when two distinct source files share a name.
 
 | Capability | Details |
 |---|---|
@@ -51,7 +51,7 @@ python document_organizer.py \
   --dry-run
 ```
 
-Multiple source directories are supported by repeating `--root`:
+Requires Python 3.9 or newer. To limit scanning to explicit locations, repeat `--root`. Overlapping roots do not cause the same document to be copied twice:
 
 ```bash
 python document_organizer.py \
@@ -88,7 +88,7 @@ Run the standard-library test suite locally:
 python -m unittest discover -s tests -v
 ```
 
-The repository also runs the same tests automatically for every push and pull request through GitHub Actions.
+GitHub Actions runs these tests on pushes and pull requests targeting the main branch.
 
 ## Safety notes
 

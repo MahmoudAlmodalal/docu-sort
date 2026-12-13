@@ -1,9 +1,10 @@
 import json
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
 
-from document_organizer import organize_documents
+from document_organizer import main, organize_documents
 
 
 class DocumentOrganizerTests(unittest.TestCase):
@@ -50,6 +51,33 @@ class DocumentOrganizerTests(unittest.TestCase):
 
         self.assertEqual(summary.copied, 1)
         self.assertFalse(self.output_parent.exists())
+
+    def test_overlapping_roots_count_each_document_once(self):
+        child = self.inbox / "archive"
+        child.mkdir()
+        (child / "report.pdf").write_text("original", encoding="utf-8")
+        for roots in ([child, self.inbox, child], [self.inbox, child]):
+            with self.subTest(roots=roots):
+                preview = organize_documents(self.output_parent, roots, dry_run=True)
+                self.assertEqual((preview.scanned, preview.copied), (1, 1))
+        summary = organize_documents(self.output_parent, [child, self.inbox, child])
+        pdf_dir = self.output_parent / "documents" / "PDF"
+        self.assertEqual(summary.copied, 1)
+        self.assertEqual([path.name for path in pdf_dir.iterdir()], ["report.pdf"])
+
+    @patch("builtins.print")
+    def test_blank_destination_does_not_run_organizer(self, output):
+        with patch("builtins.input", return_value="   "):
+            with patch("document_organizer.organize_documents") as organizer:
+                self.assertEqual(main([]), 2)
+                organizer.assert_not_called()
+
+    @patch("builtins.print")
+    def test_closed_destination_prompt_does_not_run_organizer(self, output):
+        with patch("builtins.input", side_effect=EOFError):
+            with patch("document_organizer.organize_documents") as organizer:
+                self.assertEqual(main([]), 2)
+                organizer.assert_not_called()
 
     def test_generated_output_is_not_scanned_again(self):
         self.inbox.joinpath("file.txt").write_text("hello", encoding="utf-8")

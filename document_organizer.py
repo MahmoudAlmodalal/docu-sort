@@ -182,10 +182,12 @@ def organize_documents(
 
     roots = list(source_roots or default_source_roots())
     roots = [root.expanduser().resolve(strict=False) for root in roots]
-    excluded_roots = [output_dir]
+    excluded_roots = [output_dir.resolve(strict=False)]
     summary = OrganizationSummary()
 
     for root in roots:
+        if _is_within(root, excluded_roots):
+            continue
         for source in iter_files(root, excluded_roots):
             summary.scanned += 1
             folder_name = EXTENSION_TO_FOLDER.get(source.suffix.lower())
@@ -208,6 +210,8 @@ def organize_documents(
             except (OSError, shutil.Error) as error:
                 summary.errors += 1
                 summary.messages.append(f"Could not copy {source}: {error}")
+        # Do not rescan this subtree if a later root contains it.
+        excluded_roots.append(root)
 
     if create_report and not dry_run:
         write_report(output_dir, summary)
@@ -257,10 +261,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     destination = args.destination
     if destination is None:
-        destination = Path(input("Destination parent directory: ").strip()).expanduser()
-    if not str(destination):
-        print("A destination directory is required.")
-        return 2
+        try:
+            response = input("Destination parent directory: ").strip()
+        except EOFError:
+            response = ""
+        if not response:
+            print("A destination directory is required.")
+            return 2
+        destination = Path(response)
+    destination = destination.expanduser()
 
     try:
         summary = organize_documents(
